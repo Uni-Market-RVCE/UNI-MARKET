@@ -40,10 +40,11 @@ def start(pid: str, body: Start, student: dict = Depends(verify_student)):
     uid = student['uid']
     now = datetime.now(timezone.utc)
     local = now.astimezone(ZoneInfo('Asia/Kolkata'))
-    dry_run = (os.getenv('UNI_MARKET_LOCAL_DRY_RUN') == '1'
-               and os.getenv('RAZORPAY_KEY_ID', '').startswith('rzp_test_'))
-    if not body.at_locker or not (dry_run or 8 <= local.hour < 18):
-        raise HTTPException(400, 'Confirm locker presence during 8 AM–6 PM IST.')
+    if not body.at_locker or not (8 <= local.hour < 18):
+        raise HTTPException(
+            400,
+            'Confirm locker presence during 8 AM–6 PM IST.'
+        )
     p, s = refs(pid)
     @firestore.transactional
     def reserve(tx):
@@ -70,8 +71,17 @@ def start(pid: str, body: Start, student: dict = Depends(verify_student)):
             order = gateway.order.create({'amount': data['amount'], 'currency': 'INR', 'receipt': data['receipt']})
             s.update({'gatewayOrder': order['id'], 'state': 'OPEN'})
             data.update(gatewayOrder=order['id'], state='OPEN')
-        except Exception:
-            raise HTTPException(503, 'Order creation uncertain; lock retained for administrator reconciliation.')
+        except Exception as exc:
+            logger.error(
+                "Razorpay order creation failed: %s; receipt=%s",
+                type(exc).__name__,
+                data["receipt"]
+            )
+
+            raise HTTPException(
+                503,
+                "Order creation uncertain; lock retained for administrator reconciliation."
+            ) from exc
     if data['state'] != 'OPEN' or datetime.now(timezone.utc) >= data['expiresAt']:
         raise HTTPException(409, 'Checkout unavailable or expired; check payment status.')
     return public(data)
