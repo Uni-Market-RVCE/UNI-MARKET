@@ -637,3 +637,7 @@ a { color: inherit; text-decoration: none; }
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+#marketplace {
+  scroll-margin-top: 100px;
+}

@@ -3,7 +3,10 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   sendEmailVerification,
-  signOut
+  signOut,
+  sendPasswordResetEmail,
+  reauthenticateWithCredential,
+  EmailAuthProvider
 } from "firebase/auth";
 
 import {
@@ -176,4 +179,95 @@ export async function loginStudent(email, password) {
   }
 
   return credential.user;
+}
+// Request password reset for an RVCE student
+export async function resetStudentPassword(email) {
+
+  const normalizedEmail = email.trim().toLowerCase();
+
+  if (!isRvceEmail(normalizedEmail)) {
+    throw new Error(
+      "Only @rvce.edu.in email addresses are allowed."
+    );
+  }
+
+  try {
+
+    await sendPasswordResetEmail(
+      auth,
+      normalizedEmail
+    );
+
+  } catch (error) {
+
+    // Avoid revealing whether an account exists
+    if (error.code !== "auth/user-not-found") {
+      throw error;
+    }
+
+  }
+
+  return (
+    "If an account exists for this email, " +
+    "a password reset link will be sent. " +
+    "Please check your inbox and spam folder."
+  );
+}
+
+// Request password change for a logged-in student
+export async function changeStudentPassword(currentPassword) {
+
+  const user = auth.currentUser;
+
+  // Check authentication
+  if (!user) {
+    throw new Error(
+      "Please log in before changing your password."
+    );
+  }
+
+  // Check RVCE email
+  if (!user.email || !isRvceEmail(user.email)) {
+    throw new Error(
+      "Only RVCE student accounts are allowed."
+    );
+  }
+
+  // Check email verification
+  if (!user.emailVerified) {
+    throw new Error(
+      "Please verify your email before changing your password."
+    );
+  }
+
+  // Check current password input
+  if (!currentPassword) {
+    throw new Error(
+      "Please enter your current password."
+    );
+  }
+
+  // Create authentication credentials
+  const credential = EmailAuthProvider.credential(
+    user.email,
+    currentPassword
+  );
+
+  // Confirm the student's identity
+  await reauthenticateWithCredential(
+    user,
+    credential
+  );
+
+  // Send secure password reset email
+  await sendPasswordResetEmail(
+    auth,
+    user.email
+  );
+
+  return (
+    "A password change link has been sent to your " +
+    "registered RVCE email. Please check your inbox " +
+    "and spam folder."
+  );
 }

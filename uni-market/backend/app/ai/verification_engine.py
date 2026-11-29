@@ -5,6 +5,15 @@ from .clip_model import classify_product
 from .image_quality import check_image_quality
 from .condition_detection import assess_product_condition
 from .duplicate_detection import check_historical_duplicates
+from .web_detection import check_web_images
+
+
+# Configuration
+
+ENABLE_WEB_VERIFICATION = False
+
+MISMATCH_THRESHOLD = 0.90
+MATCH_THRESHOLD = 0.60
 
 
 # Map AI predictions to website categories
@@ -22,10 +31,6 @@ CATEGORY_MAPPING = {
     "water bottle": "Accessories",
     "other miscellaneous product": None
 }
-
-
-MISMATCH_THRESHOLD = 0.90
-MATCH_THRESHOLD = 0.60
 
 
 def verify_product(image_path, declared_category):
@@ -136,7 +141,41 @@ def verify_product(image_path, declared_category):
             "CONDITION_REQUIRES_HUMAN_REVIEW"
         )
 
-    # 5. Determine final verification decision
+    # 5. Internet image verification
+    # Temporarily disabled using configuration flag.
+
+    web_report = {
+        "provider": "SERPAPI_GOOGLE_LENS",
+        "status": (
+            "WEB_CHECK_SKIPPED"
+            if ENABLE_WEB_VERIFICATION
+            else "WEB_CHECK_DISABLED"
+        ),
+        "web_match_found": None,
+        "exact_match_count": 0,
+        "matches": [],
+        "decision": "SKIPPED"
+    }
+
+    if (
+        ENABLE_WEB_VERIFICATION
+        and not rejection_reasons
+        and not duplicate_report["duplicate_found"]
+    ):
+
+        web_report = check_web_images(image_path)
+
+        web_status = web_report.get("status")
+
+        if web_status == "POSSIBLE_WEB_IMAGE_MATCH":
+
+            issues.append("POSSIBLE_WEB_IMAGE_MATCH")
+
+        elif web_status != "NO_WEB_MATCH_FOUND":
+
+            issues.append("WEB_VERIFICATION_UNAVAILABLE")
+
+    # 6. Determine final verification decision
 
     if rejection_reasons:
 
@@ -167,7 +206,7 @@ def verify_product(image_path, declared_category):
             "AI verification."
         )
 
-    # 6. Return complete verification report
+    # 7. Return complete verification report
 
     return {
         "filename": image_path.name,
@@ -189,6 +228,8 @@ def verify_product(image_path, declared_category):
         "duplicate_report": duplicate_report,
 
         "condition_report": condition_report,
+
+        "web_report": web_report,
 
         "issues": rejection_reasons + issues,
 

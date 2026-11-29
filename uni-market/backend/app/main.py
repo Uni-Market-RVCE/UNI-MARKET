@@ -1,4 +1,12 @@
 
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Load Razorpay credentials before importing routes
+load_dotenv(
+    Path.home() / ".config" / "uni-market" / "razorpay.env"
+)
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 

@@ -14,7 +14,12 @@ import {
   getWelcomeMessage,
   submitProduct
 } from "./api";
-import { loginStudent, registerStudent } from "./auth";
+import {
+  loginStudent,
+  registerStudent,
+  resetStudentPassword,
+  changeStudentPassword
+} from "./auth";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "./firebase";
 
@@ -41,6 +46,7 @@ ShieldCheck
 } from "lucide-react";
 
 import "./App.css";
+import rvceCampus from "./assets/rvce-campus.jpg";
 
 
 
@@ -62,6 +68,7 @@ function App() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [page, setPage] = useState("home");
+  const [scrollTarget, setScrollTarget] = useState(null);
   const [currentUsername, setCurrentUsername] = useState("");
 
   // Firebase authentication
@@ -236,7 +243,39 @@ useEffect(() => {
       ? products.find(product => product.id === previous.id) || null
       : null);
   }, [products]);
+  // Handle homepage navigation and smooth scrolling
+  useEffect(() => {
+    if (page !== "home" || !scrollTarget) return;
 
+    if (scrollTarget === "marketplace") {
+      document.getElementById("marketplace")
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+    } else if (scrollTarget === "top") {
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+      });
+    }
+
+    setScrollTarget(null);
+
+  }, [page, scrollTarget]);
+
+  function navigateToHome() {
+    setPage("home");
+    setScrollTarget("top");
+    setMobileMenu(false);
+  }
+
+  function navigateToMarketplace() {
+    setCategory("All Items");
+    setPage("home");
+    setScrollTarget("marketplace");
+    setMobileMenu(false);
+  }
   // Search and category filtering
   const filteredProducts = useMemo(() => {
     return products.filter((product) => {
@@ -299,12 +338,11 @@ useEffect(() => {
         </a>
 
         <nav className={mobileMenu ? "nav-links open" : "nav-links"}>
-          <button onClick={() => setPage("home")}>Home</button>
+          <button onClick={navigateToHome}>
+            Home
+          </button>
 
-          <button onClick={() => {
-            setCategory("All Items");
-            setPage("home");
-          }}>
+          <button onClick={navigateToMarketplace}>
             Marketplace
           </button>
 
@@ -315,6 +353,16 @@ useEffect(() => {
           <button onClick={() => setPage("dashboard")}>
             My Dashboard
           </button>
+          {currentUser?.emailVerified && (
+            <button
+              onClick={() => {
+                setPage("security");
+                setMobileMenu(false);
+              }}
+            >
+              Account Security
+            </button>
+          )}
           {isAdmin && (
   <button
     onClick={() => setPage("admin")}
@@ -401,10 +449,7 @@ useEffect(() => {
               <div className="hero-buttons">
                 <button
                   className="primary-btn"
-                  onClick={() =>
-                    document.getElementById("marketplace")
-                      .scrollIntoView({ behavior: "smooth" })
-                  }
+                  onClick={navigateToMarketplace}
                 >
                   Explore Marketplace
                   <ArrowRight size={18} />
@@ -440,8 +485,8 @@ useEffect(() => {
             <div className="hero-visual">
               <div className="hero-image-card">
                 <img
-                  src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=900"
-                  alt="Students studying together"
+                  src={rvceCampus}
+                  alt="RV College of Engineering campus entrance"
                 />
 
                 <div className="floating-card">
@@ -705,7 +750,14 @@ useEffect(() => {
 )}
 
 
+{/* ACCOUNT SECURITY */}
 
+{page === "security" && currentUser?.emailVerified && (
+  <AccountSecurity
+    key={currentUser.uid}
+    onBack={() => setPage("dashboard")}
+  />
+)}
 
 {/* ADMIN DASHBOARD */}
 
@@ -1188,7 +1240,47 @@ function AccountPage({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [resetMode, setResetMode] = useState(false);
+  async function handlePasswordReset(event) {
+    event.preventDefault();
 
+    setError("");
+    setMessage("");
+    setLoading(true);
+
+    try {
+      const result = await resetStudentPassword(email);
+
+      setMessage(result);
+      setPassword("");
+
+    } catch (err) {
+
+      if (err.code === "auth/too-many-requests") {
+        setError(
+          "Too many requests. Please try again later."
+        );
+      } else if (err.code === "auth/network-request-failed") {
+        setError(
+          "Network error. Please check your internet connection."
+        );
+      } else if (err.code === "auth/invalid-email") {
+        setError("Please enter a valid email address.");
+      } else {
+        setError(err.message || "Unable to send reset email.");
+      }
+
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function switchResetMode(enabled) {
+    setResetMode(enabled);
+    setError("");
+    setMessage("");
+    setPassword("");
+  }
   async function handleSubmit(event) {
     event.preventDefault();
 
@@ -1234,28 +1326,43 @@ function AccountPage({
     }
   }
 
+
   return (
     <section className="form-page">
+
       <span className="eyebrow">
         RVCE STUDENT-ONLY MARKETPLACE
       </span>
 
-      <h1>{title}</h1>
+      <h1>
+        {resetMode ? "Reset Password" : title}
+      </h1>
 
-      <p>{subtitle}</p>
+      <p>
+        {resetMode
+          ? "Enter your registered RVCE email to receive a secure password reset link."
+          : subtitle}
+      </p>
 
       <form
         className="sell-form"
-        onSubmit={handleSubmit}
+        onSubmit={
+          resetMode
+            ? handlePasswordReset
+            : handleSubmit
+        }
       >
-        {mode === "signup" && (
+
+        {mode === "signup" && !resetMode && (
           <label>
             Full name
 
             <input
               required
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              onChange={(e) =>
+                setFullName(e.target.value)
+              }
               placeholder="Your full name"
             />
           </label>
@@ -1267,31 +1374,67 @@ function AccountPage({
           <input
             required
             type="email"
+            autoComplete="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) =>
+              setEmail(e.target.value)
+            }
             placeholder="you@rvce.edu.in"
           />
 
           <small>
-            Only @rvce.edu.in email addresses are accepted.
+            Only @rvce.edu.in email addresses
+            are accepted.
           </small>
         </label>
 
-        <label>
-          Password
+        {!resetMode && (
+          <label>
+            Password
 
-          <input
-            required
-            type="password"
-            minLength="6"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter your password"
-          />
-        </label>
+            <input
+              required
+              type="password"
+              minLength="6"
+              autoComplete={
+                mode === "signup"
+                  ? "new-password"
+                  : "current-password"
+              }
+              value={password}
+              onChange={(e) =>
+                setPassword(e.target.value)
+              }
+              placeholder="Enter your password"
+            />
+          </label>
+        )}
+
+        {mode === "login" && !resetMode && (
+          <div style={{ textAlign: "right" }}>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => switchResetMode(true)}
+              style={{
+                border: "none",
+                background: "none",
+                color: "#15803d",
+                fontWeight: "600",
+                cursor: "pointer",
+                fontSize: "14px"
+              }}
+            >
+              Forgot Password?
+            </button>
+
+          </div>
+        )}
 
         {error && (
           <div
+            role="alert"
             style={{
               padding: "12px",
               background: "#fee2e2",
@@ -1306,6 +1449,7 @@ function AccountPage({
 
         {message && (
           <div
+            role="status"
             style={{
               padding: "12px",
               background: "#dcfce7",
@@ -1325,27 +1469,41 @@ function AccountPage({
         >
           {loading
             ? "Please wait..."
-            : mode === "signup"
-              ? "Create Account"
-              : "Log In"}
+            : resetMode
+              ? "Send Password Reset Link"
+              : mode === "signup"
+                ? "Create Account"
+                : "Log In"}
 
           {!loading && <ArrowRight size={18} />}
         </button>
 
         <p className="demo-note">
-          Registration and login are powered by Firebase Authentication.
+          {resetMode
+            ? "Password reset is securely handled by Firebase Authentication."
+            : "Registration and login are powered by Firebase Authentication."}
         </p>
 
         <p style={{ textAlign: "center" }}>
-          {mode === "signup"
-            ? "Already have an account?"
-            : "New to Uni-Market?"}
 
-          {" "}
+          {!resetMode && (
+            <>
+              {mode === "signup"
+                ? "Already have an account?"
+                : "New to Uni-Market?"}
+
+              {" "}
+            </>
+          )}
 
           <button
             type="button"
-            onClick={onSwitchPage}
+            disabled={loading}
+            onClick={
+              resetMode
+                ? () => switchResetMode(false)
+                : onSwitchPage
+            }
             style={{
               border: "none",
               background: "none",
@@ -1354,10 +1512,171 @@ function AccountPage({
               cursor: "pointer"
             }}
           >
-            {mode === "signup" ? "Log In" : "Sign Up"}
+            {resetMode
+              ? "Back to Login"
+              : mode === "signup"
+                ? "Log In"
+                : "Sign Up"}
           </button>
+
         </p>
+
       </form>
+
+    </section>
+  );
+}
+
+
+function AccountSecurity({ onBack }) {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  async function handleChangePassword(event) {
+    event.preventDefault();
+
+    if (loading) return;
+
+    setError("");
+    setMessage("");
+    setLoading(true);
+
+    try {
+      const result = await changeStudentPassword(
+        currentPassword
+      );
+
+      setMessage(result);
+
+    } catch (err) {
+      if (
+        err.code === "auth/invalid-credential" ||
+        err.code === "auth/wrong-password"
+      ) {
+        setError("Incorrect current password.");
+      } else if (err.code === "auth/too-many-requests") {
+        setError(
+          "Too many attempts. Please try again later."
+        );
+      } else if (err.code === "auth/network-request-failed") {
+        setError(
+          "Network error. Please check your connection."
+        );
+      } else {
+        setError(
+          "Unable to send password change link. Please try again."
+        );
+      }
+    } finally {
+      setCurrentPassword("");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className="form-page">
+
+      <span className="eyebrow">
+        ACCOUNT SECURITY
+      </span>
+
+      <h1>Change Password</h1>
+
+      <p>
+        Secure your Uni-Market account using your
+        registered RVCE email.
+      </p>
+
+      <form
+        className="sell-form"
+        onSubmit={handleChangePassword}
+      >
+
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "10px",
+          color: "#15803d"
+        }}>
+          <ShieldCheck size={24} />
+          <strong>Verified RVCE Account</strong>
+        </div>
+
+        <label>
+          Current Password
+
+          <input
+            required
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            disabled={loading}
+            onChange={(event) =>
+              setCurrentPassword(event.target.value)
+            }
+            placeholder="Enter your current password"
+          />
+        </label>
+
+        {error && (
+          <div
+            role="alert"
+            style={{
+              padding: "12px",
+              background: "#fee2e2",
+              color: "#991b1b",
+              borderRadius: "8px"
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {message && (
+          <div
+            role="status"
+            style={{
+              padding: "12px",
+              background: "#dcfce7",
+              color: "#166534",
+              borderRadius: "8px"
+            }}
+          >
+            {message}
+          </div>
+        )}
+
+        <button
+          className="primary-btn submit-btn"
+          type="submit"
+          disabled={loading}
+        >
+          {loading
+            ? "Sending secure link..."
+            : "Send Password Change Link"}
+
+          {!loading && <ArrowRight size={18} />}
+        </button>
+
+        <p className="demo-note">
+          Your password will only change after you
+          complete the process using the link sent
+          to your registered email.
+        </p>
+
+        <button
+          type="button"
+          className="secondary-btn"
+          disabled={loading}
+          onClick={onBack}
+        >
+          Back to Dashboard
+        </button>
+
+      </form>
+
     </section>
   );
 }
