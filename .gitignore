@@ -22,3 +22,7 @@ __pycache__/
 node_modules/
 dist/
 .vercel/
+
+# Runtime image duplicate detection database
+uni-market/backend/data/image_hashes.db
+uni-market/backend/data/image_hashes.db-*
