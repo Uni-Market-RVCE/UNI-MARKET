@@ -641,3 +641,315 @@ a { color: inherit; text-decoration: none; }
 #marketplace {
   scroll-margin-top: 100px;
 }
+
+/* =========================================
+   ADMIN PANEL INTERNAL NAVIGATION
+   ========================================= */
+
+.admin-panel-wrapper {
+  width: 100%;
+  padding-top: 28px;
+}
+
+.admin-section-navigation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  width: fit-content;
+  max-width: calc(100% - 40px);
+
+  margin: 0 auto 24px;
+  padding: 6px;
+
+  background: #f1f5f2;
+  border: 1px solid #dce7df;
+  border-radius: 14px;
+}
+
+.admin-section-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  padding: 14px 26px;
+
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+
+  color: #475569;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.admin-section-tab:hover {
+  background: #e2ebe5;
+  color: #166534;
+}
+
+.admin-section-tab.active {
+  background: #166534;
+  color: #ffffff;
+  box-shadow: 0 3px 8px rgba(22, 101, 52, 0.15);
+}
+
+.admin-section-tab:focus-visible {
+  outline: 2px solid #15803d;
+  outline-offset: 3px;
+}
+
+.admin-panel-wrapper > .management-dashboard {
+  margin-top: 0;
+  padding-top: 12px;
+}
+
+/* Mobile responsiveness */
+
+@media (max-width: 600px) {
+
+  .admin-section-navigation {
+    width: calc(100% - 32px);
+    max-width: none;
+  }
+
+  .admin-section-tab {
+    flex: 1;
+    padding: 12px 8px;
+    font-size: 12px;
+    gap: 6px;
+  }
+
+  .admin-section-tab svg {
+    width: 16px;
+    flex-shrink: 0;
+  }
+
+}
+
+/* =========================================
+   BUYER CHECKOUT AND COUNTDOWN
+   ========================================= */
+
+.checkout-timer {
+  margin: 18px 0;
+  padding: 20px;
+  background: #f0fdf4;
+  border: 1px solid #bbdfc5;
+  border-radius: 14px;
+  text-align: center;
+}
+
+.checkout-timer-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #166534;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.checkout-time {
+  margin: 12px 0;
+  font-size: 38px;
+  font-weight: 700;
+  color: #166534;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkout-time.urgent {
+  color: #dc2626;
+}
+
+.checkout-progress {
+  height: 7px;
+  background: #dce7df;
+  border-radius: 20px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.checkout-progress-fill {
+  height: 100%;
+  background: #15803d;
+  border-radius: 20px;
+  transition: width 0.5s linear;
+}
+
+.checkout-timer small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.checkout-success {
+  padding: 22px;
+  margin: 16px 0;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  color: #15803d;
+  text-align: center;
+}
+
+.checkout-warning {
+  padding: 12px;
+  margin: 12px 0;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  color: #9a3412;
+}
+
+.checkout-status-button {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* =========================================
+   STUDENT TRANSACTIONS AND RECEIPTS
+   ========================================= */
+
+.student-dashboard-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+
+.student-dashboard-tab {
+  padding: 12px 24px;
+  background: white;
+  color: #334155;
+  border: 1px solid #dce7df;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.student-dashboard-tab:hover {
+  background: #f0fdf4;
+}
+
+.student-dashboard-tab.active {
+  background: #166534;
+  color: white;
+  border-color: #166534;
+}
+
+.transaction-list {
+  display: grid;
+  gap: 20px;
+  margin-top: 24px;
+}
+
+.transaction-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+
+.transaction-card h2 {
+  color: #166534;
+}
+
+.transaction-card p {
+  color: #64748b;
+  margin: 8px 0;
+}
+
+.transaction-card .management-button {
+  margin-top: 12px;
+}
+
+.transaction-receipt {
+  background: #f8fafc;
+  border: 1px solid #dce7df;
+  border-radius: 14px;
+  padding: 24px;
+  margin-top: 24px;
+}
+
+.receipt-brand {
+  text-align: center;
+  padding: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px dashed #cbd5e1;
+}
+
+.receipt-brand h2,
+.receipt-brand h1 {
+  color: #166534;
+}
+
+.receipt-brand h1 {
+  font-size: 36px;
+  margin: 16px 0;
+}
+
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 14px;
+}
+
+.receipt-row span {
+  color: #64748b;
+}
+
+.receipt-row strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+
+  .student-dashboard-tab {
+    flex: 1;
+    padding: 12px 8px;
+    font-size: 13px;
+  }
+
+  .transaction-card,
+  .transaction-receipt {
+    padding: 16px;
+  }
+
+  .receipt-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .receipt-row strong {
+    text-align: left;
+  }
+
+}
+.student-dashboard-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+.student-dashboard-tab svg {
+  flex-shrink: 0;
+}

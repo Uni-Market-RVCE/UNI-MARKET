@@ -7,10 +7,12 @@ import {
   Package,
   CheckCircle,
   Clock,
-  XCircle
+  XCircle,
+  CreditCard,
 } from "lucide-react";
 
 import SecureImage from "./SecureImage";
+import AdminPayments from "./AdminPayments";
 
 import {
   getAdminProfile,
@@ -20,7 +22,7 @@ import {
 } from "../api";
 
 
-export default function AdminDashboard({
+function ProductModeration({
   currentUser,
   onProductsUpdated
 }) {
@@ -548,5 +550,73 @@ export default function AdminDashboard({
       )}
 
     </section>
+  );
+}
+
+export default function AdminDashboard({
+  currentUser,
+  onProductsUpdated
+}) {
+
+  const [activeSection, setActiveSection] =
+    useState("MODERATION");
+
+  return (
+
+    <div className="admin-panel-wrapper">
+
+      <div className="admin-section-navigation">
+
+        <button
+          className={
+            activeSection === "MODERATION"
+              ? "admin-section-tab active"
+              : "admin-section-tab"
+          }
+          onClick={() =>
+            setActiveSection("MODERATION")
+          }
+        >
+          <ShieldCheck size={20} />
+          Product Moderation
+        </button>
+
+        <button
+          className={
+            activeSection === "PAYMENTS"
+              ? "admin-section-tab active"
+              : "admin-section-tab"
+          }
+          onClick={() =>
+            setActiveSection("PAYMENTS")
+          }
+        >
+          <CreditCard size={20} />
+          Payment Management
+        </button>
+
+      </div>
+
+      {activeSection === "MODERATION" ? (
+
+        <ProductModeration
+          currentUser={currentUser}
+          onProductsUpdated={onProductsUpdated}
+        />
+
+      ) : (
+
+        <section className="management-dashboard">
+
+          <AdminPayments
+            currentUser={currentUser}
+          />
+
+        </section>
+
+      )}
+
+    </div>
+
   );
 }

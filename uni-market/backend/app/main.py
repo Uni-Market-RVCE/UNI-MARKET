@@ -1,4 +1,5 @@
-
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -14,8 +15,38 @@ from app.routes.products import router as products_router
 from app.routes.image_routes import router as image_router
 from app.routes.admin import router as admin_router
 from app.routes.checkout import router as checkout_router
+from app.routes.admin_payments import router as admin_payments_router
+from app.routes.transactions import router as transactions_router
+from app.services.reservation_service import reservation_worker
+import logging
 
-app = FastAPI(title="Uni-Market API")
+logging.getLogger(
+    "app.services.reservation_service"
+).setLevel(logging.INFO)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    reservation_task = asyncio.create_task(
+        reservation_worker()
+    )
+
+    try:
+
+        yield
+
+    finally:
+
+        reservation_task.cancel()
+
+        with suppress(asyncio.CancelledError):
+
+            await reservation_task
+
+
+app = FastAPI(
+    title="Uni-Market API",
+    lifespan=lifespan
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -29,7 +60,8 @@ app.include_router(products_router)
 app.include_router(image_router)
 app.include_router(admin_router)
 app.include_router(checkout_router)
-
+app.include_router(admin_payments_router)
+app.include_router(transactions_router)
 
 @app.get("/")
 def home():

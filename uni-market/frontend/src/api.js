@@ -184,3 +184,104 @@ export function reviewProduct(
     }
   );
 }
+
+// ADMINISTRATOR PAYMENT MANAGEMENT
+
+export function getAdminPaymentSessions(
+  currentUser,
+  state = "ALL"
+) {
+  return adminRequest(
+    `/admin/payments/sessions?state=${encodeURIComponent(state)}`,
+    currentUser
+  );
+}
+
+
+export function getAdminPaymentDetails(
+  currentUser,
+  productId
+) {
+  return adminRequest(
+    `/admin/payments/sessions/${encodeURIComponent(productId)}`,
+    currentUser
+  );
+}
+
+
+export function reconcileAdminPayment(
+  currentUser,
+  productId
+) {
+  return adminRequest(
+    `/admin/payments/sessions/${encodeURIComponent(productId)}/reconcile`,
+    currentUser,
+    {
+      method: "POST"
+    }
+  );
+}
+
+// STUDENT TRANSACTION HISTORY
+
+async function transactionRequest(path, currentUser) {
+
+  if (!currentUser) {
+    throw new Error("Please log in to continue.");
+  }
+
+  const token = await currentUser.getIdToken();
+
+  const response = await fetch(
+    `http://localhost:8000${path}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+
+    throw new Error(
+      typeof data.detail === "string"
+        ? data.detail
+        : "Unable to retrieve transactions."
+    );
+
+  }
+
+  return data;
+}
+
+
+export function getMyPurchases(currentUser) {
+
+  return transactionRequest(
+    "/transactions/purchases",
+    currentUser
+  );
+}
+
+
+export function getMySales(currentUser) {
+
+  return transactionRequest(
+    "/transactions/sales",
+    currentUser
+  );
+}
+
+
+export function getPaymentReceipt(
+  currentUser,
+  orderId
+) {
+
+  return transactionRequest(
+    `/transactions/receipt/${encodeURIComponent(orderId)}`,
+    currentUser
+  );
+}

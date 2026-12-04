@@ -2,3 +2,23 @@ node_modules/
 .env
 venv/
 __pycache__/
+
+# User-uploaded product images
+uni-market/backend/uploads/
+
+# Python virtual environments
+.venv-linux/
+.venv-hardware/
+
+# Environment credentials
+.env
+.env.local
+.env.*
+!.env.example
+
+# Generated files
+__pycache__/
+*.pyc
+node_modules/
+dist/
+.vercel/

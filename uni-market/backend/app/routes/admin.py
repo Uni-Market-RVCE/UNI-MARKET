@@ -9,6 +9,7 @@ from google.cloud.firestore_v1 import FieldFilter
 
 from app.firebase_admin_config import db
 from app.services.auth_service import verify_admin
+from app.services.audit_service import build_audit_record
 
 
 router = APIRouter(
@@ -170,6 +171,7 @@ def get_admin_stats(
     return stats
 
 
+
 # Review a pending product
 
 @router.patch("/products/{product_id}/review")
@@ -182,7 +184,6 @@ def review_product(
     remarks = review.remarks.strip()
 
     if not remarks:
-
         raise HTTPException(
             status_code=400,
             detail="Please provide review remarks."
@@ -191,6 +192,10 @@ def review_product(
     product_ref = db.collection(
         "products"
     ).document(product_id)
+
+    audit_ref = db.collection(
+        "auditLogs"
+    ).document()
 
     transaction = db.transaction()
 
@@ -202,7 +207,6 @@ def review_product(
         )
 
         if not snapshot.exists:
-
             raise HTTPException(
                 status_code=404,
                 detail="Product not found."
@@ -258,6 +262,8 @@ def review_product(
             new_status = "CHANGES_REQUESTED"
             availability = "UNAVAILABLE"
 
+        # Update product moderation status
+
         transaction.update(
             product_ref,
             {
@@ -270,7 +276,35 @@ def review_product(
             }
         )
 
+        # Create administrator audit record
+
+        audit_record = build_audit_record(
+            action=f"PRODUCT_{new_status}",
+            actor_type="ADMIN",
+            actor_id=admin["uid"],
+            outcome="SUCCESS",
+            product_id=product_id,
+            product_name=product.get("name"),
+            message=remarks
+        )
+
+        audit_record.update({
+            "previousStatus": "PENDING_REVIEW",
+            "newStatus": new_status,
+            "reviewAction": review.action,
+            "availabilityStatus": availability
+        })
+
+        # Save audit record in the same transaction
+
+        transaction.set(
+            audit_ref,
+            audit_record
+        )
+
         return new_status
+
+    # Execute the Firestore transaction
 
     new_status = apply_review(transaction)
 
