@@ -1,3 +1,6 @@
+import { lockerEnabled } from "./lockerFeatures";
+import LockerControls from "./components/LockerControls";
+import { hardwareMode } from "./firebase";
 import PurchasePanel from "./components/PurchasePanel";
 import {
   subscribeToMarketplace,
@@ -841,7 +844,19 @@ useEffect(() => {
           <p>Verified RVCE marketplace listing</p>
         </div>
 
-        <PurchasePanel key={selectedProduct.id} product={selectedProduct} currentUser={currentUser} />
+        {(hardwareMode || lockerEnabled) ? (
+          <LockerControls
+            product={selectedProduct}
+            currentUser={currentUser}
+            role="BUYER"
+          />
+        ) : (
+          <PurchasePanel
+            key={selectedProduct.id}
+            product={selectedProduct}
+            currentUser={currentUser}
+          />
+        )}
 
         <small className="demo-note">
           Seller contact details remain private.

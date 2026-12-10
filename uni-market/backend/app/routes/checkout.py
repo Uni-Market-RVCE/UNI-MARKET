@@ -6,19 +6,37 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import razorpay
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from firebase_admin import firestore
 from app.firebase_admin_config import db
 from app.services.auth_service import verify_student
 from app.services.audit_service import build_audit_record
-
+from app.environment import PAYMENTS_ENABLED
+from app.hardware_config import HARDWARE_INTEGRATION_ENABLED
+from app.services.locker_payment_service import (
+    validate_inspection,
+    mark_payment_pending,
+    validate_payment_allocation,
+    mark_paid_awaiting_collection,
+)
 router = APIRouter(prefix='/checkout', tags=['Test checkout'])
 
 def client():
-    key = os.getenv('RAZORPAY_KEY_ID', '')
-    secret = os.getenv('RAZORPAY_KEY_SECRET', '')
-    if not key.startswith('rzp_test_') or not secret:
-        raise HTTPException(503, 'Test gateway not configured.')
+    if not PAYMENTS_ENABLED:
+        raise HTTPException(
+            503,
+            "Payments are disabled in this environment."
+        )
+
+    key = os.getenv("RAZORPAY_KEY_ID", "")
+    secret = os.getenv("RAZORPAY_KEY_SECRET", "")
+
+    if not key.startswith("rzp_test_") or not secret:
+        raise HTTPException(
+            503,
+            "Test gateway not configured."
+        )
+
     return razorpay.Client(auth=(key, secret))
 
 def refs(pid):
@@ -45,7 +63,13 @@ def public(s):
     }
 
 class Start(BaseModel):
-    at_locker: bool
+    at_locker: bool = Field(strict=True)
+    inspection_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9_-]+$",
+    )
 
 class Proof(BaseModel):
     razorpay_order_id: str
@@ -73,6 +97,24 @@ def start(pid: str, body: Start, student: dict = Depends(verify_student)):
         if product.get('verificationStatus') != 'APPROVED':
             raise HTTPException(409, 'Listing is not approved.')
         if product.get('availabilityStatus') == 'PAYMENT_PENDING' and prior.get('buyerId') == uid:
+            if (
+                HARDWARE_INTEGRATION_ENABLED
+                or prior.get("lockerRequired")
+                or product.get("lockerId")
+            ):
+                if (
+                    prior.get("lockerRequired") is not True
+                    or not body.inspection_id
+                    or prior.get("inspectionId") != body.inspection_id
+                ):
+                    raise HTTPException(
+                        409, "Inspection allocation mismatch."
+                    )
+
+                validate_payment_allocation(
+                    tx, prior, product
+                )
+
             return prior, False
         if product.get('availabilityStatus') != 'AVAILABLE' or (prior and prior.get('state') != 'CLOSED'):
             raise HTTPException(409, 'Product unavailable.')
@@ -80,8 +122,44 @@ def start(pid: str, body: Start, student: dict = Depends(verify_student)):
         if type(price) is not int or price <= 0:
             raise HTTPException(400, 'Invalid price.')
         data = {'buyerId': uid, 'sellerId': product['sellerId'], 'productId': pid, 'productName': product['name'], 'amount': price * 100, 'state': 'CREATING', 'expiresAt': now + timedelta(minutes=15), 'receipt': db.collection('orders').document().id}
+        locker_required = (
+            HARDWARE_INTEGRATION_ENABLED
+            or bool(product.get("lockerId"))
+        )
+
+        locker_ref = None
+
+        if locker_required:
+            locker_ref = validate_inspection(
+                tx,
+                pid,
+                product,
+                uid,
+                body.inspection_id,
+            )
+
+            data.update({
+                "lockerRequired": True,
+                "inspectionId": body.inspection_id,
+                "lockerId": product["lockerId"],
+            })
+        else:
+            data["lockerRequired"] = False
+
         tx.set(s, data)
-        tx.update(p, {'availabilityStatus': 'PAYMENT_PENDING'})
+
+        if locker_required:
+            mark_payment_pending(
+                tx,
+                locker_ref,
+                p,
+                data["receipt"],
+            )
+        else:
+            tx.update(
+                p,
+                {"availabilityStatus": "PAYMENT_PENDING"}
+            )
         return data, True
     data, fresh = reserve(db.transaction())
     if fresh:
@@ -214,6 +292,42 @@ def finalize(
                 "Payment needs administrator reconciliation."
             )
 
+        for field in (
+            "buyerId",
+            "sellerId",
+            "productId",
+            "amount",
+            "inspectionId",
+            "lockerRequired",
+            "lockerId",
+        ):
+            if current.get(field) != data.get(field):
+                raise HTTPException(
+                    409, "Checkout allocation changed."
+                )
+
+        locker_required = (
+            HARDWARE_INTEGRATION_ENABLED
+            or current.get("lockerRequired") is True
+            or bool(product.get("lockerId"))
+        )
+
+        locker_ref = None
+
+        if locker_required:
+            if (
+                current.get("lockerRequired") is not True
+                or not current.get("inspectionId")
+            ):
+                raise HTTPException(
+                    409,
+                    "Locker payment requires reconciliation."
+                )
+
+            locker_ref = validate_payment_allocation(
+                tx, current, product
+            )
+
         # Create order record
 
         tx.set(
@@ -251,11 +365,19 @@ def finalize(
             "paymentId": payment_id
         })
 
-        # Mark product as sold
+        # Mark product as sold and authorize collection
 
-        tx.update(p, {
-            "availabilityStatus": "SOLD"
-        })
+        if locker_required:
+            mark_paid_awaiting_collection(
+                tx,
+                locker_ref,
+                p,
+                payment_id,
+            )
+        else:
+            tx.update(p, {
+                "availabilityStatus": "SOLD"
+            })
 
         # Build audit record
 
@@ -287,23 +409,7 @@ def finalize(
     commit(db.transaction())
 
     return {"state": "PAID"}
-    if payment.get('order_id') != data.get('gatewayOrder') or payment.get('amount') != data['amount'] or payment.get('currency') != 'INR' or payment.get('status') != 'captured':
-        raise HTTPException(409, 'Payment not confirmed as captured.')
-    payment_id = payment['id']
-    @firestore.transactional
-    def commit(tx):
-        current = s.get(transaction=tx).to_dict() or {}
-        product = p.get(transaction=tx).to_dict() or {}
-        if current.get('state') == 'PAID' and current.get('paymentId') == payment_id:
-            return
-        if current.get('gatewayOrder') != data['gatewayOrder'] or current.get('state') != 'OPEN' or product.get('availabilityStatus') != 'PAYMENT_PENDING':
-            raise HTTPException(409, 'Payment needs administrator reconciliation.')
-        tx.set(db.collection('orders').document(data['receipt']), {'buyerId': data['buyerId'], 'sellerId': data['sellerId'], 'productId': data['productId'], 'productName': data['productName'], 'amount': data['amount'], 'currency': 'INR', 'status': 'PAID', 'paymentId': payment_id, 'createdAt': firestore.SERVER_TIMESTAMP})
-        tx.set(db.collection('payments').document(payment_id), {'orderId': data['receipt'], 'gatewayOrder': data['gatewayOrder'], 'amount': data['amount'], 'status': 'captured', 'testMode': True})
-        tx.update(s, {'state': 'PAID', 'paymentId': payment_id})
-        tx.update(p, {'availabilityStatus': 'SOLD'})
-    commit(db.transaction())
-    return {'state': 'PAID'}
+
 
 @router.post('/{pid}/verify')
 def verify(pid: str, proof: Proof, student: dict = Depends(verify_student)):

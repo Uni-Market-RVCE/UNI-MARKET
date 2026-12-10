@@ -1,4 +1,4 @@
-
+from app.environment import IS_HARDWARE_DEVELOPMENT
 from pathlib import Path
 from io import BytesIO
 import logging
@@ -27,6 +27,9 @@ MAX_IMAGE_BYTES = 490000
 # Retrieve API key securely
 
 def get_api_key():
+
+    if IS_HARDWARE_DEVELOPMENT:
+        return None
 
     config = dotenv_values(CONFIG_PATH)
 

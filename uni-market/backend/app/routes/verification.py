@@ -15,7 +15,7 @@ router = APIRouter(
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
-UPLOAD_DIR = BACKEND_DIR / "uploads"
+from app.storage_config import UPLOAD_DIR
 
 
 class VerificationRequest(BaseModel):

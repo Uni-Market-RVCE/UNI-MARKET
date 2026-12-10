@@ -1,3 +1,6 @@
+import AdminIssueReports from "./AdminIssueReports";
+import { lockerEnabled } from "../lockerFeatures";
+import { API_BASE_URL } from "../config";
 
 import { useEffect, useState } from "react";
 
@@ -418,7 +421,7 @@ function ProductModeration({
                           <div key={match.filename}>
 
                             <SecureImage
-                              src={`http://localhost:8000/uploads/${encodeURIComponent(match.filename)}`}
+                              src={`${API_BASE_URL}/uploads/${encodeURIComponent(match.filename)}`}
                               alt="Historical matching image"
                             />
 
@@ -566,6 +569,19 @@ export default function AdminDashboard({
     <div className="admin-panel-wrapper">
 
       <div className="admin-section-navigation">
+        {lockerEnabled && (
+          <button
+            className={
+              activeSection === "ISSUES"
+                ? "admin-section-tab active"
+                : "admin-section-tab"
+            }
+            onClick={() => setActiveSection("ISSUES")}
+          >
+            Issue Reports
+          </button>
+        )}
+
 
         <button
           className={
@@ -597,7 +613,12 @@ export default function AdminDashboard({
 
       </div>
 
-      {activeSection === "MODERATION" ? (
+      {activeSection === "ISSUES" && lockerEnabled ? (
+        <AdminIssueReports
+          key={currentUser?.uid}
+          currentUser={currentUser}
+        />
+      ) : activeSection === "MODERATION" ? (
 
         <ProductModeration
           currentUser={currentUser}

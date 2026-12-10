@@ -1,0 +1,12 @@
+{
+  "categories": [
+    "MISSING_PRODUCT",
+    "WRONG_PRODUCT",
+    "DAMAGED_PRODUCT",
+    "CONDITION_MISMATCH",
+    "LOCKER_MALFUNCTION",
+    "OTHER"
+  ],
+  "minLength": 1,
+  "maxLength": 1000
+}

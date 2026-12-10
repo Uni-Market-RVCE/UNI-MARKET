@@ -1,4 +1,4 @@
-
+from app.environment import IS_HARDWARE_DEVELOPMENT
 from pathlib import Path
 
 from .clip_model import classify_product
@@ -11,6 +11,8 @@ from .web_detection import check_web_images
 # Configuration
 
 ENABLE_WEB_VERIFICATION = False
+if IS_HARDWARE_DEVELOPMENT:
+    ENABLE_WEB_VERIFICATION = False
 
 MISMATCH_THRESHOLD = 0.90
 MATCH_THRESHOLD = 0.60

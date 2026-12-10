@@ -9,7 +9,9 @@ from contextlib import closing
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
-DATABASE_PATH = BACKEND_DIR / "data" / "image_hashes.db"
+from app.storage_config import IMAGE_HASH_DATABASE
+
+DATABASE_PATH = IMAGE_HASH_DATABASE
 
 DUPLICATE_THRESHOLD = 5
 

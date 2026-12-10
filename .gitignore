@@ -26,3 +26,14 @@ dist/
 # Runtime image duplicate detection database
 uni-market/backend/data/image_hashes.db
 uni-market/backend/data/image_hashes.db-*
+
+# Firebase Emulator runtime files
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+database-debug.log
+.firebase/
+uni-market/emulator/emulator-data/
+
+# Isolated hardware development storage
+uni-market/backend/development_storage/

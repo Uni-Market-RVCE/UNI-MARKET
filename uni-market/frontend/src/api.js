@@ -1,5 +1,6 @@
+import { API_BASE_URL } from "./config";
 
-const API_BASE_URL = "http://localhost:8000";
+
 
 // Check whether the Uni-Market backend is running
 export async function checkBackend() {
@@ -33,7 +34,7 @@ export async function getWelcomeMessage() {
 
 export async function verifyProduct(filename, category) {
   const response = await fetch(
-    "http://localhost:8000/verification/check",
+    `${API_BASE_URL}/verification/check`,
     {
       method: "POST",
 
@@ -78,7 +79,7 @@ export async function submitProduct(form, imageFile, currentUser) {
 
   // Submit product to FastAPI
   const response = await fetch(
-    "http://localhost:8000/products/submit",
+    `${API_BASE_URL}/products/submit`,
     {
       method: "POST",
       headers: {
@@ -114,7 +115,7 @@ async function adminRequest(
   const token = await currentUser.getIdToken();
 
   const response = await fetch(
-    `http://localhost:8000${endpoint}`,
+    `${API_BASE_URL}${endpoint}`,
     {
       ...options,
       headers: {
@@ -233,7 +234,7 @@ async function transactionRequest(path, currentUser) {
   const token = await currentUser.getIdToken();
 
   const response = await fetch(
-    `http://localhost:8000${path}`,
+    `${API_BASE_URL}${path}`,
     {
       headers: {
         Authorization: `Bearer ${token}`

@@ -1,3 +1,5 @@
+import CollectionPanel from "./CollectionPanel";
+import LockerControls from "./LockerControls";
 import { useEffect, useState, useCallback } from "react";
 
 import {
@@ -166,10 +168,19 @@ export default function SellerDashboard({
 
       {activeSection !== "listings" ? (
 
-        <TransactionHistory
-          currentUser={currentUser}
-          mode={activeSection}
-        />
+        <>
+          {activeSection === "purchases" && (
+            <CollectionPanel
+              key={currentUser?.uid}
+              currentUser={currentUser}
+            />
+          )}
+
+          <TransactionHistory
+            currentUser={currentUser}
+            mode={activeSection}
+          />
+        </>
 
       ) : (
 
@@ -328,6 +339,12 @@ export default function SellerDashboard({
 
                     </div>
 
+
+                    <LockerControls
+                      product={product}
+                      currentUser={currentUser}
+                      role="SELLER"
+                    />
 
                     {product.adminRemarks && (
 

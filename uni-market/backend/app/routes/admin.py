@@ -314,3 +314,12 @@ def review_product(
         "verificationStatus": new_status,
         "message": "Product review recorded successfully."
     }
+
+@router.get("/issue-reports")
+def get_issue_reports(admin: dict = Depends(verify_admin)):
+    from app.services.hardware_service import ensure_execution_mode
+    ensure_execution_mode()
+    reports = [snap.to_dict() for snap in db.collection("issueReports")
+               .order_by("createdAt", direction="DESCENDING").limit(100).stream()]
+    return {"count": len(reports), "reports": reports}
+

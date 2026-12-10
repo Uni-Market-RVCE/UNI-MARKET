@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../config";
 
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
@@ -51,16 +52,25 @@ export default function SecureImage({
 
           const url = new URL(
             src,
-            "http://localhost:8000"
+            API_BASE_URL
           );
 
           // Allow existing external product images
           // without sending Firebase credentials
 
-          if (
-            url.origin !== "http://localhost:8000" ||
-            !url.pathname.startsWith("/uploads/")
-          ) {
+          const apiOrigin = new URL(API_BASE_URL).origin;
+
+          const trustedOrigins = new Set([
+            apiOrigin,
+            "http://localhost:8000",
+            "http://127.0.0.1:8000"
+          ]);
+
+          const isProtectedUpload =
+            trustedOrigins.has(url.origin) &&
+            url.pathname.startsWith("/uploads/");
+
+          if (!isProtectedUpload) {
 
             if (!["http:", "https:"].includes(url.protocol)) {
               throw new Error("Invalid image URL");
@@ -83,7 +93,12 @@ export default function SecureImage({
 
           // Retrieve the image securely
 
-          const response = await fetch(url.href, {
+          const target = new URL(
+            url.pathname,
+            apiOrigin
+          );
+
+          const response = await fetch(target.href, {
             method: "GET",
             headers: {
               Authorization: `Bearer ${token}`

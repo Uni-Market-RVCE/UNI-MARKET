@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../config";
 import {
   useState,
   useEffect,
@@ -13,7 +14,7 @@ import {
   RefreshCw
 } from "lucide-react";
 
-import { auth } from "../firebase";
+import { auth, hardwareMode } from "../firebase";
 
 
 let sdk;
@@ -69,6 +70,8 @@ function formatTime(seconds) {
 
 export default function PurchasePanel(props) {
 
+  if (hardwareMode) return null;
+
   return (
     <PurchasePanelContent
       key={`${props.product.id}:${props.currentUser?.uid || "guest"}`}
@@ -80,7 +83,9 @@ export default function PurchasePanel(props) {
 
 function PurchasePanelContent({
   product,
-  currentUser
+  currentUser,
+  inspectionId = null,
+  requireInspection = false
 }) {
 
   const [busy, setBusy] = useState(false);
@@ -123,7 +128,7 @@ function PurchasePanelContent({
         await auth.currentUser.getIdToken();
 
       const response = await fetch(
-        `http://localhost:8000/checkout/${encodeURIComponent(productId)}/${action}`,
+        `${API_BASE_URL}/checkout/${encodeURIComponent(productId)}/${action}`,
         {
           method: body ? "POST" : "GET",
 
@@ -443,6 +448,12 @@ function PurchasePanelContent({
 
   async function buy() {
 
+    if (hardwareMode ||
+        (requireInspection && !inspectionId)) {
+      setMessage("Confirmed inspection required.");
+      return;
+    }
+
     if (
       actionBusy.current ||
       checking.current ||
@@ -462,7 +473,12 @@ function PurchasePanelContent({
 
       const data = await request(
         "start",
-        { at_locker: present }
+        {
+          at_locker: present,
+          ...(inspectionId
+            ? { inspection_id: inspectionId }
+            : {})
+        }
       );
 
       if (!mounted.current) return;
@@ -625,6 +641,8 @@ function PurchasePanelContent({
     product.availabilityStatus === "AVAILABLE";
 
   const canBuy =
+    !hardwareMode &&
+    (!requireInspection || Boolean(inspectionId)) &&
     !paid &&
     !expired &&
     !processing &&
